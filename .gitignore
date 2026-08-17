@@ -1,0 +1,14 @@
+# Compiler files
+cache/
+out/
+
+# Dependencies
+dependencies/
+
+# Env (keep .env.example)
+.env
+.env.local
+
+# Misc
+.DS_Store
+broadcast/
