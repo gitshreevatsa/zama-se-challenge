@@ -13,11 +13,11 @@ This repo is a small, sharp slice, not a full T-REX + ERC-7984 production stack.
 
 ## What this proves
 
-One `_update` hook proves three things:
+The token is OpenZeppelin's audited `ERC7984Rwa` + `ERC7984Hooked` (v0.5.3), with two hook modules installed and one small override on top. Three things come out of that:
 
-1. **WHO stays public.** ERC-3643-style identity, country, freeze, and pause revert in the clear.
-2. **HOW MUCH stays encrypted.** A per-investor cap is enforced with `FHE.le` + `FHE.select`. Over-cap means a zero move, not a revert.
-3. **A named auditor can decrypt.** The token grants FHE ACL on new balances, transfer amounts, and encrypted supply. Strangers cannot.
+1. **WHO stays public.** ERC-3643-style identity and country checks (a custom hook module) revert in the clear; block, pause, and partial freeze come from `ERC7984Rwa` unmodified.
+2. **HOW MUCH stays encrypted.** A per-investor cap runs as OZ's own `ERC7984BalanceCapHookModule`. Over-cap means a zero move, not a revert.
+3. **A named auditor can decrypt.** The one custom override in this repo grants FHE ACL on new balances, transfer amounts, and encrypted supply after every transfer. Strangers cannot.
 
 ---
 
@@ -43,11 +43,13 @@ forge build
 forge test -vvv
 ```
 
-Expected: `ConfidentialMMFShareTest` passes, including:
+Expected: `ConfidentialMMFShareTest` passes 18 tests, including:
 
-- unverified / wrong-country / frozen receivers revert
+- unverified / wrong-country / blocked receivers revert
 - verified investors move an encrypted amount
 - an over-cap transfer **succeeds but moves 0**
+- a blocked account can still be moved by an agent's forced transfer, but not by a normal one
+- a lost wallet's balance recovers to a new address
 - the auditor is on the FHE ACL for holder balances; a stranger is not
 
 Copy `.env.example` only if you deploy:
@@ -84,10 +86,12 @@ Sepolia is the same script with `--rpc-url $SEPOLIA_RPC_URL`. I did not spend th
 Marked in code and in [DESIGN.md §11](./DESIGN.md#11-build-slice-what-is-in-src-and-why):
 
 - Identity registry is a country whitelist, not ONCHAINID claims
-- Owner == agent
-- `mintClear` uses trivial encryption
-- No forced transfer, recovery, or auditor app
+- The deploy script grants the deployer both the admin role and the agent role
+- The balance-cap module is deployed but not installed by the deploy script; it needs a real Zama-SDK-produced encrypted input, not something a `forge script` broadcast can supply
+- No auditor app
 - Inherited ERC-7984 operators still work; `AndCall` and public disclose are disabled
+
+Not demo-only, genuinely built via OpenZeppelin's `ERC7984Rwa` (v0.5.3): agent-gated pause, full-wallet block, confidential partial freeze, forced transfer, and lost-wallet recovery.
 
 ---
 
@@ -96,9 +100,11 @@ Marked in code and in [DESIGN.md §11](./DESIGN.md#11-build-slice-what-is-in-src
 ```
 DESIGN.md
 APPROACH.md
-AGENTS.md                           # context for an AI agent building on this
-src/identity/IdentityRegistry.sol   # ERC-3643-shaped whitelist
-src/ConfidentialMMFShare.sol        # ERC-7984 + gates + FHE cap + auditor ACL
+AGENTS.md                                 # context for an AI agent building on this
+src/identity/IdentityRegistry.sol         # ERC-3643-shaped whitelist
+src/identity/IdentityGateHookModule.sol   # custom ERC7984Hooked module: identity + country
+src/ConfidentialMMFBalanceCapModule.sol   # OZ's balance-cap hook module + ZamaEthereumConfig
+src/ConfidentialMMFShare.sol              # ERC7984Rwa + ERC7984Hooked + auditor ACL
 test/ConfidentialMMFShare.t.sol
 script/DeployConfidentialMMF.s.sol
 .env.example

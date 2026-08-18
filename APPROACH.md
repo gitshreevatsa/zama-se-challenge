@@ -4,28 +4,33 @@ Here's what I'd do with more time, and how AI fit into this take-home.
 
 ## If I had more time
 
-1. **Replace the whitelist with real ERC-3643 identity.**  
-   Wire Tokeny T-REX `IdentityRegistry` + claim topics + trusted issuers so `isVerified` means "has the right claims", not "is on a mapping". The token's `IIdentityRegistry` surface is already the seam.
+The slice is built on OpenZeppelin confidential-contracts v0.5.3 (`ERC7984Rwa` + `ERC7984Hooked`), so pause, block, partial freeze, forced transfer, and recovery come from the audited RWA stack rather than custom Solidity. What's left if I had more time:
 
-2. **Auditor client with the Zama SDK (stable).**  
-   Forge `userDecrypt` proves ACL in-process. A short script that user-decrypts `confidentialBalanceOf` and `confidentialTotalSupply` against Sepolia is what an auditor would actually run. I would do this before any more Solidity.
+1. **Replace the whitelist with real ERC-3643 identity.**
+   Wire Tokeny T-REX `IdentityRegistry` + claim topics + trusted issuers so `isVerified` means "has the right claims", not "is on a mapping". `IdentityGateHookModule` already takes any `IIdentityRegistry`; this is a drop-in swap, not a rewrite.
 
-3. **Min ticket and encrypted free-balance (partial freeze).**  
-   Same `FHE.ge` / `FHE.le` + `select` pattern as the cap. OpenZeppelin's `ERC7984Freezable` already ships this pattern as an extension, so it's mostly wiring it in, not new FHE logic. Partial freeze is the next compliance rule a transfer agent will ask for.
+2. **Auditor client with the Zama SDK (stable).**
+   Forge `userDecrypt` proves ACL in-process. A short script that user-decrypts `confidentialBalanceOf` and `confidentialTotalSupply` against Sepolia is what an auditor would actually run. The same SDK call is also required to install the balance-cap module with a real cap value; the deploy script deploys it but cannot install it without a genuine encrypted input. I would do this before any more Solidity.
 
-4. **Auditor rotation and historical handles.**  
+3. **Min ticket.**
+   Same `FHE.ge` + `select` pattern as the cap, as a second custom hook module alongside `IdentityGateHookModule`.
+
+4. **Decide on `ERC7984HolderCapHookModule`.**
+   OZ ships an encrypted max-holders module; I checked its source and it doesn't obviously leak the live count. Whether to actually install it on this token is a product call (cap eligible investors in the registry instead, or cap live positions), not a protocol blocker. I'd want a partner conversation before installing it, not a unilateral engineering decision.
+
+5. **Auditor rotation and historical handles.**
    `FHE.allow` is per-handle. `setAuditor` does not rewrite history. I would spec a re-grant pass (issuer-held handles) or an export of KMS-decryptable snapshots, and test rotation.
 
-5. **Decide the inherited operator surface.**  
-   `AndCall` and public disclose are already disabled. `setOperator` / `confidentialTransferFrom` are still live and correctly hit `_update`. For a regulated v1 I would either disable operators until a transfer-agent flow exists, or productize expiry + an allowlisted agent.
+6. **Decide the inherited operator surface.**
+   `AndCall` and public disclose are already disabled. `setOperator` / `confidentialTransferFrom` are still live and correctly hit the full `ERC7984Rwa` + `ERC7984Hooked` chain. For a regulated v1 I would either disable operators until a transfer-agent flow exists, or productize expiry + an allowlisted agent.
 
-6. **`% of AUM` concentration.**  
+7. **`% of AUM` concentration.**
    `FHE.le(FHE.mul(projected, 100), FHE.mul(supply, maxPercent))` is possible, easy to get rounding wrong, and still only produces an `ebool`. Worth a second slice, not a pile-on.
 
-7. **Sepolia deploy + a 3–5 min recording.**  
+8. **Sepolia deploy + a 3–5 min recording.**
    Local Forge is the right iteration loop. A Sepolia run would only show host-contract ACL + SDK decrypt, not more protocol.
 
-I would **not** spend more time on: a full T-REX Token wrapper, ERC-20 views, max-holders counters, NAV, UI, or re-enabling `AndCall` / public disclose without a product reason.
+I would **not** spend more time on: a full T-REX Token wrapper, ERC-20 views, NAV, UI, or re-enabling `AndCall` / public disclose without a product reason.
 
 ---
 
