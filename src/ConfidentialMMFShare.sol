@@ -9,13 +9,8 @@ import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {IIdentityRegistry} from "./identity/IIdentityRegistry.sol";
 
 /// @title ConfidentialMMFShare
-/// @notice Build slice: ERC-7984 shares gated by ERC-3643-style identity, with an
-///         encrypted per-investor holding cap and a named auditor ACL grant.
-///
-/// Why this slice: ERC-3643 `canTransfer(from, to, uint256 amount)` cannot consume
-/// an ERC-7984 amount handle. The uncertain piece is whether a max-holding rule
-/// can still be enforced under encryption without leaking the amount, while
-/// identity / country / freeze stay in the clear.
+/// @notice ERC-7984 confidential shares gated by ERC-3643-style identity, with an
+///         encrypted per-investor holding cap and persistent auditor ACL grants.
 contract ConfidentialMMFShare is ZamaEthereumConfig, ERC7984, Ownable, Pausable {
     IIdentityRegistry public identityRegistry;
     address public auditor;
@@ -55,9 +50,7 @@ contract ConfidentialMMFShare is ZamaEthereumConfig, ERC7984, Ownable, Pausable 
         emit MaxHoldingSet(maxHoldingPerInvestor_);
     }
 
-    // -------------------------------------------------------------------------
-    // Issuer / agent controls (ERC-3643-shaped, demo-only: owner == agent)
-    // -------------------------------------------------------------------------
+    // Issuer / agent controls. Demo-only: owner and agent are the same address.
 
     function setIdentityRegistry(address identityRegistry_) external onlyOwner {
         require(identityRegistry_ != address(0), "ConfidentialMMFShare: identity registry");
@@ -116,9 +109,7 @@ contract ConfidentialMMFShare is ZamaEthereumConfig, ERC7984, Ownable, Pausable 
         _update(from, address(0), FHE.fromExternal(encryptedAmount, inputProof));
     }
 
-    // -------------------------------------------------------------------------
-    // Disabled ERC-7984 leftovers: no callbacks, no public disclose in v1
-    // -------------------------------------------------------------------------
+    // Inherited ERC-7984 entrypoints disabled for this share class: no callbacks, no public disclose.
 
     function confidentialTransferAndCall(
         address,
@@ -160,9 +151,7 @@ contract ConfidentialMMFShare is ZamaEthereumConfig, ERC7984, Ownable, Pausable 
         revert PublicDiscloseDisabled();
     }
 
-    // -------------------------------------------------------------------------
-    // The de-risked path: every ERC-7984 balance change hits _update
-    // -------------------------------------------------------------------------
+    // Every balance change routes through _update, so identity, cap, and auditor ACL all apply here.
 
     function _update(address from, address to, euint64 amount) internal override whenNotPaused returns (euint64 transferred) {
         _enforceCleartextEligibility(from, to);

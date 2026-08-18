@@ -1,22 +1,23 @@
 # Confidential permissioned MMF shares
 
-Zama SE take-home: an asset manager already issues a permissioned ERC-3643 token and wants a **confidential** share class (ERC-7984) with the same eligibility rules and a named auditor.
+A Zama SE take-home. An asset manager already issues a permissioned ERC-3643 token and wants a confidential share class on ERC-7984, tokenised money-market fund shares, keeping the same eligibility rules and adding a named auditor.
 
-**Asset:** tokenised money-market fund shares.
-
-This repo is a small, sharp slice — not a full T-REX + ERC-7984 production stack.
+This repo is a small, sharp slice, not a full T-REX + ERC-7984 production stack.
 
 | Deliverable | Where |
 | --- | --- |
 | Design spec a build team can follow | [`DESIGN.md`](./DESIGN.md) |
 | The uncertain piece, built | [`src/ConfidentialMMFShare.sol`](./src/ConfidentialMMFShare.sol) |
-| Why this slice, what’s next, AI use | [`APPROACH.md`](./APPROACH.md) |
+| Why this slice, what's next, AI use | [`APPROACH.md`](./APPROACH.md) |
+| Context for an AI coding agent extending this | [`AGENTS.md`](./AGENTS.md) |
 
-The slice proves three things in one `_update` hook:
+## What this proves
 
-1. **WHO stays public** — ERC-3643-style identity, country, freeze, pause revert in the clear.
-2. **HOW MUCH stays encrypted** — a per-investor cap is enforced with `FHE.le` + `FHE.select` (over-cap = zero move, no revert).
-3. **A named auditor can decrypt** — the token grants FHE ACL on new balances, transfer amounts, and encrypted supply. Strangers cannot.
+One `_update` hook proves three things:
+
+1. **WHO stays public.** ERC-3643-style identity, country, freeze, and pause revert in the clear.
+2. **HOW MUCH stays encrypted.** A per-investor cap is enforced with `FHE.le` + `FHE.select`. Over-cap means a zero move, not a revert.
+3. **A named auditor can decrypt.** The token grants FHE ACL on new balances, transfer amounts, and encrypted supply. Strangers cannot.
 
 ---
 
@@ -53,7 +54,7 @@ Copy `.env.example` only if you deploy:
 
 ```bash
 cp .env.example .env
-# edit PRIVATE_KEY / AUDITOR_ADDRESS if needed — never commit .env
+# edit PRIVATE_KEY / AUDITOR_ADDRESS if needed. Never commit .env
 ```
 
 ---
@@ -66,21 +67,21 @@ Tests are the intended demo. A local chain deploy needs FHEVM host contracts fir
 # terminal 1
 anvil
 
-# terminal 2 — from a clone of https://github.com/zama-ai/forge-fhevm
+# terminal 2, from a clone of https://github.com/zama-ai/forge-fhevm
 ./deploy-local.sh
 
-# terminal 3 — this repo
+# terminal 3, this repo
 source .env
 forge script script/DeployConfidentialMMF.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
 ```
 
-Sepolia is the same script with `--rpc-url $SEPOLIA_RPC_URL` after host contracts / coprocessor are available on that network. I did not spend the budget on a live deploy; see `APPROACH.md`.
+Sepolia is the same script with `--rpc-url $SEPOLIA_RPC_URL`. I did not spend the budget on a live deploy; see [APPROACH.md](./APPROACH.md).
 
 ---
 
 ## What is demo-only
 
-Marked in code and in `DESIGN.md` §11:
+Marked in code and in [DESIGN.md §11](./DESIGN.md#11-build-slice-what-is-in-src-and-why):
 
 - Identity registry is a country whitelist, not ONCHAINID claims
 - Owner == agent
@@ -95,9 +96,16 @@ Marked in code and in `DESIGN.md` §11:
 ```
 DESIGN.md
 APPROACH.md
+AGENTS.md                           # context for an AI agent building on this
 src/identity/IdentityRegistry.sol   # ERC-3643-shaped whitelist
 src/ConfidentialMMFShare.sol        # ERC-7984 + gates + FHE cap + auditor ACL
 test/ConfidentialMMFShare.t.sol
 script/DeployConfidentialMMF.s.sol
 .env.example
 ```
+
+---
+
+## Why AGENTS.md exists
+
+`AGENTS.md` is a separate doc, not a repeat of `DESIGN.md`. Since most build teams now hand parts of the work to an AI agent, it's worth being explicit about that seam: `DESIGN.md` argues for the choices, `AGENTS.md` is the operational checklist, build order, edge cases, ground-truth hierarchy for when the model's training knowledge of these APIs is stale, so an agent picking up this repo doesn't have to re-derive any of it or miss a case that's already been thought through.
